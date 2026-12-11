@@ -80,7 +80,7 @@ type Pixel struct {
 
 type Handler func(complex128) color.Color
 
-func generateFractal(name string) {
+func generateFractal(name string, width int, height int) {
 	fractalMap := map[string]Handler{
 		"mandelbrot": mandelbrot,
 		"newton":     newton,
@@ -94,7 +94,6 @@ func generateFractal(name string) {
 
 	const (
 		xmin, ymin, xmax, ymax = -2, -2, +2, +2
-		width, height          = 1024, 1024
 	)
 
 	wg := new(sync.WaitGroup)
@@ -138,10 +137,9 @@ func generateFractal(name string) {
 }
 
 func main() {
+	name := flag.String("name", "mandelbrot", "fractal to generate, choices are [mandelbrot, newton, acos, sqrt]")
+	width := flag.Int("width", 1024, "width of output in pixels")
+	height := flag.Int("height", 1024, "height of the output in pixels")
 	flag.Parse()
-	name := "mandelbrot"
-	if len(flag.Args()) > 0 {
-		name = flag.Args()[0]
-	}
-	generateFractal(name)
+	generateFractal(*name, *width, *height)
 }
