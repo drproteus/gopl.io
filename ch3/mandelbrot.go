@@ -152,8 +152,7 @@ func spinner(done chan bool) {
 			return
 		default:
 			fmt.Fprintf(os.Stderr, "\r%s", frames[i])
-			i++
-			i = i % len(frames)
+			i = (i + 1) % len(frames)
 			time.Sleep(100 * time.Millisecond)
 		}
 	}
