@@ -9,6 +9,7 @@ package main
 
 import (
 	"flag"
+	"fmt"
 	"image"
 	"image/color"
 	"image/png"
@@ -17,6 +18,7 @@ import (
 	"os"
 	"runtime"
 	"sync"
+	"time"
 )
 
 func mandelbrot(z complex128) color.Color {
@@ -60,10 +62,10 @@ func sqrt(z complex128) color.Color {
 func newton(z complex128) color.Color {
 	const iterations = 37
 	const contrast = 7
-	for i := uint8(0); i < iterations; i++ {
+	for i := range iterations {
 		z -= (z - 1/(z*z*z)) / 4
 		if cmplx.Abs(z*z*z*z-1) < 1e-6 {
-			return color.Gray{255 - contrast*i}
+			return color.Gray{255 - contrast*uint8(i)}
 		}
 	}
 	return color.Black
@@ -136,10 +138,34 @@ func generateFractal(name string, width int, height int) {
 	}
 }
 
+func spinner(done chan bool) {
+	start := time.Now()
+	defer func() {
+		duration := time.Since(start)
+		fmt.Fprintf(os.Stderr, "\rDone in %f seconds.", duration.Seconds())
+	}()
+	frames := []string{"⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"}
+	i := 0
+	for {
+		select {
+		case <-done:
+			return
+		default:
+			fmt.Fprintf(os.Stderr, "\r%s", frames[i])
+			i++
+			i = i % len(frames)
+			time.Sleep(100 * time.Millisecond)
+		}
+	}
+}
+
 func main() {
 	name := flag.String("name", "mandelbrot", "fractal to generate, choices are [mandelbrot, newton, acos, sqrt]")
 	width := flag.Int("width", 1024, "width of output in pixels")
 	height := flag.Int("height", 1024, "height of the output in pixels")
 	flag.Parse()
+	done := make(chan bool)
+	go spinner(done)
 	generateFractal(*name, *width, *height)
+	done <- true
 }
