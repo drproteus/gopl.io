@@ -21,6 +21,21 @@ import (
 	"time"
 )
 
+func julia(z complex128) color.Color {
+	const iterations = 200
+	const contrast = 15
+
+	var c complex128 = -0.8 + 0.156i
+	var v complex128 = z
+	for n := range iterations {
+		v = v*v + c
+		if cmplx.Abs(v) > 2 {
+			return color.Gray{255 - contrast*uint8(n)}
+		}
+	}
+	return color.Black
+}
+
 func mandelbrot(z complex128) color.Color {
 	const iterations = 200
 	const contrast = 15
@@ -84,6 +99,7 @@ type Handler func(complex128) color.Color
 
 func generateFractal(name string, width int, height int) {
 	fractalMap := map[string]Handler{
+		"julia":      julia,
 		"mandelbrot": mandelbrot,
 		"newton":     newton,
 		"sqrt":       sqrt,
@@ -159,7 +175,7 @@ func spinner(done chan bool) {
 }
 
 func main() {
-	name := flag.String("name", "mandelbrot", "fractal to generate, choices are [mandelbrot, newton, acos, sqrt]")
+	name := flag.String("name", "mandelbrot", "fractal to generate, choices are [julia, mandelbrot, newton, acos, sqrt]")
 	width := flag.Int("width", 1024, "width of output in pixels")
 	height := flag.Int("height", 1024, "height of the output in pixels")
 	flag.Parse()
