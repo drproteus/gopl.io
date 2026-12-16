@@ -1,7 +1,6 @@
 package main
 
 import (
-	"fmt"
 	"image"
 	"image/color"
 	"image/color/palette"
@@ -11,7 +10,9 @@ import (
 	"os"
 	"runtime"
 	"sync"
-	"time"
+
+	. "github.com/drproteus/practical-go/gopl/ch3/lib"
+	. "github.com/drproteus/practical-go/utils"
 )
 
 func julia(z complex128, c complex128) color.Color {
@@ -26,15 +27,6 @@ func julia(z complex128, c complex128) color.Color {
 		}
 	}
 	return color.Black
-}
-
-type Coord struct {
-	x int
-	y int
-}
-type Pixel struct {
-	loc   Coord
-	value color.Color
 }
 
 type Options struct {
@@ -61,18 +53,18 @@ func generateFrame(o Options) *image.Paletted {
 		// y := float64(py)/height*(ymax-ymin)
 		for px := range o.width {
 			// x := float64(px/width*(xmax-xmin)) + xmin
-			coords = append(coords, Coord{px, py})
+			coords = append(coords, Coord{X: px, Y: py})
 		}
 	}
 
 	for _, xy := range coords {
-		y := o.yMin + float64(xy.y)/float64(o.height)*(o.yMax-o.yMin)
-		x := o.xMin + float64(xy.x)/float64(o.width)*(o.xMax-o.xMin)
+		y := o.yMin + float64(xy.Y)/float64(o.height)*(o.yMax-o.yMin)
+		x := o.xMin + float64(xy.X)/float64(o.width)*(o.xMax-o.xMin)
 		z := complex(x, y)
 		wg.Add(1)
 		go func(xy Coord, z complex128) {
 			defer wg.Done()
-			pixels <- Pixel{xy, julia(z, c)}
+			pixels <- Pixel{Loc: xy, Value: julia(z, c)}
 		}(xy, z)
 	}
 
@@ -82,29 +74,9 @@ func generateFrame(o Options) *image.Paletted {
 	}()
 
 	for pixel := range pixels {
-		img.Set(pixel.loc.x, pixel.loc.y, pixel.value)
+		img.Set(pixel.Loc.X, pixel.Loc.Y, pixel.Value)
 	}
 	return img
-}
-
-func spinner(done chan bool) {
-	start := time.Now()
-	defer func() {
-		duration := time.Since(start)
-		fmt.Fprintf(os.Stderr, "\rDone in %f seconds.", duration.Seconds())
-	}()
-	frames := []string{"⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"}
-	i := 0
-	for {
-		select {
-		case <-done:
-			return
-		default:
-			fmt.Fprintf(os.Stderr, "\r%s", frames[i])
-			i = (i + 1) % len(frames)
-			time.Sleep(100 * time.Millisecond)
-		}
-	}
 }
 
 func main() {
@@ -120,7 +92,7 @@ func main() {
 		yMax:   2,
 	}
 	done := make(chan bool)
-	go spinner(done)
+	go Spinner(done)
 	q := float64(nFrames) / 2.0
 	for j := range nFrames {
 		/*

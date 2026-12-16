@@ -9,7 +9,6 @@ package main
 
 import (
 	"flag"
-	"fmt"
 	"image"
 	"image/color"
 	"image/png"
@@ -18,23 +17,10 @@ import (
 	"os"
 	"runtime"
 	"sync"
-	"time"
+
+	. "github.com/drproteus/practical-go/gopl/ch3/lib"
+	. "github.com/drproteus/practical-go/utils"
 )
-
-func julia(z complex128) color.Color {
-	const iterations = 200
-	const contrast = 15
-
-	var c complex128 = -0.8 + 0.156i
-	var v complex128 = z
-	for n := range iterations {
-		v = v*v + c
-		if cmplx.Abs(v) > 2 {
-			return color.Gray{255 - contrast*uint8(n)}
-		}
-	}
-	return color.Black
-}
 
 func mandelbrot(z complex128) color.Color {
 	const iterations = 200
@@ -86,20 +72,10 @@ func newton(z complex128) color.Color {
 	return color.Black
 }
 
-type Coord struct {
-	x int
-	y int
-}
-type Pixel struct {
-	loc   Coord
-	value color.Color
-}
-
 type Handler func(complex128) color.Color
 
 func generateFractal(name string, width int, height int) {
 	fractalMap := map[string]Handler{
-		"julia":      julia,
 		"mandelbrot": mandelbrot,
 		"newton":     newton,
 		"sqrt":       sqrt,
@@ -125,19 +101,19 @@ func generateFractal(name string, width int, height int) {
 		// y := float64(py)/height*(ymax-ymin)
 		for px := range width {
 			// x := float64(px/width*(xmax-xmin)) + xmin
-			coords = append(coords, Coord{px, py})
+			coords = append(coords, Coord{X: px, Y: py})
 		}
 	}
 
 	for _, c := range coords {
-		y := ymin + float64(c.y)/float64(height)*(ymax-ymin)
-		x := xmin + float64(c.x)/float64(width)*(xmax-xmin)
+		y := ymin + float64(c.Y)/float64(height)*(ymax-ymin)
+		x := xmin + float64(c.X)/float64(width)*(xmax-xmin)
 		z := complex(x, y)
 		wg.Add(1)
 		go func(c Coord, z complex128) {
 			defer wg.Done()
 			// fmt.Fprintf(os.Stderr, "Working on: (%d, %d)\n", c.x, c.y)
-			pixels <- Pixel{c, fn(z)}
+			pixels <- Pixel{Loc: c, Value: fn(z)}
 		}(c, z)
 	}
 
@@ -147,30 +123,10 @@ func generateFractal(name string, width int, height int) {
 	}()
 
 	for pixel := range pixels {
-		img.Set(pixel.loc.x, pixel.loc.y, pixel.value)
+		img.Set(pixel.Loc.X, pixel.Loc.Y, pixel.Value)
 	}
 	if err := png.Encode(os.Stdout, img); err != nil {
 		log.Fatalln("Failed to encode image")
-	}
-}
-
-func spinner(done chan bool) {
-	start := time.Now()
-	defer func() {
-		duration := time.Since(start)
-		fmt.Fprintf(os.Stderr, "\rDone in %f seconds.", duration.Seconds())
-	}()
-	frames := []string{"⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"}
-	i := 0
-	for {
-		select {
-		case <-done:
-			return
-		default:
-			fmt.Fprintf(os.Stderr, "\r%s", frames[i])
-			i = (i + 1) % len(frames)
-			time.Sleep(100 * time.Millisecond)
-		}
 	}
 }
 
@@ -180,7 +136,7 @@ func main() {
 	height := flag.Int("height", 1024, "height of the output in pixels")
 	flag.Parse()
 	done := make(chan bool)
-	go spinner(done)
+	go Spinner(done)
 	generateFractal(*name, *width, *height)
 	done <- true
 }

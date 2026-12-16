@@ -1,7 +1,6 @@
 package main
 
 import (
-	"fmt"
 	"image"
 	"image/color"
 	"image/gif"
@@ -10,22 +9,9 @@ import (
 	"os"
 	"runtime"
 	"sync"
-	"time"
+
+	. "github.com/drproteus/practical-go/utils"
 )
-
-func julia(z complex128, c complex128) color.Color {
-	const iterations = 200
-	const contrast = 15
-
-	var v complex128 = z
-	for n := range iterations {
-		v = v*v + c
-		if cmplx.Abs(v) > 2 {
-			return color.Gray{255 - contrast*uint8(n)}
-		}
-	}
-	return color.Black
-}
 
 func juliaSmooth(z, c complex128, maxIter int, escapeR2 float64) (float64, bool) {
 	for i := range maxIter {
@@ -39,15 +25,6 @@ func juliaSmooth(z, c complex128, maxIter int, escapeR2 float64) (float64, bool)
 		}
 	}
 	return 0, true
-}
-
-type Coord struct {
-	x int
-	y int
-}
-type Pixel struct {
-	loc   Coord
-	value color.Color
 }
 
 type Options struct {
@@ -142,26 +119,6 @@ func (o Options) paletteIndex(mu float64) uint8 {
 	return uint8(i)
 }
 
-func spinner(done chan bool) {
-	start := time.Now()
-	defer func() {
-		duration := time.Since(start)
-		fmt.Fprintf(os.Stderr, "\rDone in %f seconds.", duration.Seconds())
-	}()
-	frames := []string{"⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"}
-	i := 0
-	for {
-		select {
-		case <-done:
-			return
-		default:
-			fmt.Fprintf(os.Stderr, "\r%s", frames[i])
-			i = (i + 1) % len(frames)
-			time.Sleep(100 * time.Millisecond)
-		}
-	}
-}
-
 func main() {
 	nFrames := 20
 	anim := gif.GIF{LoopCount: nFrames}
@@ -184,7 +141,7 @@ func main() {
 			[3]float64{0.0, 0.33, 0.67}),
 	}
 	done := make(chan bool)
-	go spinner(done)
+	go Spinner(done)
 	q := float64(nFrames) / 2.0
 	for j := range nFrames {
 		/*
