@@ -1,13 +1,8 @@
 package main
 
-import (
-	"fmt"
-	"time"
-)
-
 func bubbleSort(arr []int) {
 	unsortedUntil := len(arr) - 1
-	sorted := false 
+	sorted := false
 	for !sorted {
 		sorted = true
 		for i := range unsortedUntil {
@@ -33,4 +28,3 @@ func insertionSort(arr []int) {
 		}
 	}
 }
-
