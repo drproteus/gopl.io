@@ -169,7 +169,17 @@ func (ps *ProductStore) BatchUpdateInventory(updates map[int64]int) error {
 	}
 	defer tx.Commit()
 	for id, quantity := range updates {
-		_, err = ps.db.Query(`UPDATE products SET (quantity) = (?) WHERE id = ?`, quantity, id)
+		row := tx.QueryRow(`SELECT count(*) FROM products WHERE id = ?`, id)
+		var c int
+		if err = row.Scan(&c); err != nil {
+			tx.Rollback()
+			return err
+		}
+		if c < 1 {
+			tx.Rollback()
+			return fmt.Errorf("id %d not found", c)
+		}
+		_, err = tx.Query(`UPDATE products SET (quantity) = (?) WHERE id = ?`, quantity, id)
 		if err != nil {
 			tx.Rollback()
 			return err
