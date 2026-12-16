@@ -44,6 +44,7 @@ func InitDB(dbPath string) (*sql.DB, error) {
 	`
 	if _, err = db.Exec(stmt); err != nil {
 		log.Printf("%q: %s\n", err, stmt)
+		return nil, err
 	}
 	return db, nil
 }
@@ -60,6 +61,13 @@ func (ps *ProductStore) CreateProduct(product *Product) error {
 		product.Price,
 		product.Quantity,
 		product.Category); err != nil {
+		return err
+	}
+	row := ps.db.QueryRow(`SELECT last_insert_rowid()`)
+	if err = row.Err(); err != nil {
+		return err
+	}
+	if err = row.Scan(&product.ID); err != nil {
 		return err
 	}
 	return nil
@@ -178,13 +186,16 @@ func main() {
 	}
 	defer db.Close()
 	ps := ProductStore{db: db}
-	err = ps.CreateProduct(&Product{
+	p := Product{
 		ID:       0,
 		Price:    10.0,
 		Name:     "Widget",
 		Category: "Gizmos",
 		Quantity: 1,
-	})
+	}
+	fmt.Println("Initial product ID", p.ID)
+	err = ps.CreateProduct(&p)
+	fmt.Println("Final product ID", p.ID)
 	if err != nil {
 		log.Fatal(err)
 	}
