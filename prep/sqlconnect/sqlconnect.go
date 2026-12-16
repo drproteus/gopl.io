@@ -2,7 +2,6 @@ package main
 
 import (
 	"database/sql"
-	"errors"
 	"fmt"
 	"log"
 
@@ -51,21 +50,16 @@ func InitDB(dbPath string) (*sql.DB, error) {
 
 // CreateProduct adds a new product to the database
 func (ps *ProductStore) CreateProduct(product *Product) error {
-	tx, err := ps.db.Begin()
-	stmt, err := tx.Prepare(`
+	stmt, err := ps.db.Prepare(`
 	INSERT INTO products(name, price, quantity, category) values(?, ?, ?, ?)`)
 	if err != nil {
 		return err
 	}
-	defer stmt.Close()
 	if _, err = stmt.Exec(
 		product.Name,
 		product.Price,
 		product.Quantity,
 		product.Category); err != nil {
-		return err
-	}
-	if err = tx.Commit(); err != nil {
 		return err
 	}
 	return nil
@@ -94,11 +88,7 @@ func (ps *ProductStore) GetProduct(id int64) (*Product, error) {
 
 // UpdateProduct updates an existing product
 func (ps *ProductStore) UpdateProduct(product *Product) error {
-	tx, err := ps.db.Begin()
-	if err != nil {
-		return err
-	}
-	stmt, err := tx.Prepare(`
+	stmt, err := ps.db.Prepare(`
 	UPDATE products SET(name, price, quantity, category)
 	= (?, ?, ?, ?)
 	WHERE id = ?
@@ -115,27 +105,17 @@ func (ps *ProductStore) UpdateProduct(product *Product) error {
 		product.ID); err != nil {
 		return err
 	}
-	if err = tx.Commit(); err != nil {
-		return err
-	}
 	return nil
 }
 
 // DeleteProduct removes a product by ID
 func (ps *ProductStore) DeleteProduct(id int64) error {
-	tx, err := ps.db.Begin()
-	if err != nil {
-		return err
-	}
-	stmt, err := tx.Prepare(`DELETE FROM products WHERE id = ?`)
+	stmt, err := ps.db.Prepare(`DELETE FROM products WHERE id = ?`)
 	if err != nil {
 		return err
 	}
 	defer stmt.Close()
 	if _, err = stmt.Exec(id); err != nil {
-		return err
-	}
-	if err = tx.Commit(); err != nil {
 		return err
 	}
 	return nil
@@ -175,11 +155,19 @@ func (ps *ProductStore) ListProducts(category string) ([]*Product, error) {
 
 // BatchUpdateInventory updates the quantity of multiple products in a single transaction
 func (ps *ProductStore) BatchUpdateInventory(updates map[int64]int) error {
-	// TODO: Start a transaction
-	// TODO: For each product ID in the updates map, update its quantity
-	// TODO: If any update fails, roll back the transaction
-	// TODO: Otherwise, commit the transaction
-	return errors.New("not implemented")
+	tx, err := ps.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Commit()
+	for id, quantity := range updates {
+		_, err = ps.db.Query(`UPDATE products SET (quantity) = (?) WHERE id = ?`, quantity, id)
+		if err != nil {
+			tx.Rollback()
+			return err
+		}
+	}
+	return nil
 }
 
 func main() {
@@ -201,20 +189,30 @@ func main() {
 		log.Fatal(err)
 	}
 
-	product, _ := ps.GetProduct(2)
+	product, _ := ps.GetProduct(1)
 	fmt.Println(product.Name)
 	fmt.Println(product.ID)
 
 	product.Name = "Gruntmaster 3000"
 	ps.UpdateProduct(product)
 
-	err = ps.DeleteProduct(3)
+	err = ps.DeleteProduct(2)
 	if err != nil {
 		fmt.Println(err)
 	}
 
 	products, _ := ps.ListProducts("")
 	for _, p := range products {
-		fmt.Println(p.ID, p.Name)
+		fmt.Println(p.ID, p.Name, p.Quantity)
+	}
+
+	updates := make(map[int64]int)
+	updates[1] = 100
+	updates[5] = 255
+	ps.BatchUpdateInventory(updates)
+
+	products, _ = ps.ListProducts("")
+	for _, p := range products {
+		fmt.Println(p.ID, p.Name, p.Quantity)
 	}
 }
